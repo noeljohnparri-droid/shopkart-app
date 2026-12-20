@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create order | ShopKart Support</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="app-header"></header>
+  <main>
+    <div class="page-head">
+      <div>
+        <h1>Create Order</h1>
+        <p class="subtitle">Place a replacement or phone order on behalf of a customer</p>
+      </div>
+    </div>
+
+    <form id="order-form" class="card" novalidate style="max-width:760px">
+      <div id="form-error" class="alert alert-error hidden" role="alert" data-testid="form-error"></div>
+
+      <div class="row">
+        <div class="grow field">
+          <label for="customer-email">Customer email</label>
+          <input id="customer-email" type="email" data-testid="customer-email">
+          <div class="field-error" data-error-for="customerEmail"></div>
+        </div>
+        <div class="grow field">
+          <label for="customer-name">Customer name</label>
+          <input id="customer-name" type="text" data-testid="customer-name" placeholder="Required for new customers">
+          <div class="field-error" data-error-for="customerName"></div>
+        </div>
+      </div>
+
+      <div class="field" style="max-width:260px">
+        <label for="payment-method">Payment method</label>
+        <select id="payment-method" data-testid="payment-method">
+          <option value="">Select payment method</option>
+          <option value="CARD">Card</option>
+          <option value="UPI">UPI</option>
+          <option value="WALLET">Wallet</option>
+          <option value="COD">Cash on delivery</option>
+        </select>
+        <div class="field-error" data-error-for="paymentMethod"></div>
+      </div>
+
+      <h2 style="margin-top:8px">Items</h2>
+      <div class="item-line" style="font-size:12px;color:var(--muted);font-weight:600">
+        <span>PRODUCT</span><span>QUANTITY</span><span style="text-align:right">LINE TOTAL</span><span></span>
+      </div>
+      <div id="item-lines"></div>
+      <div class="field-error" data-error-for="items"></div>
+      <button type="button" class="btn btn-secondary" id="add-item-btn">+ Add item</button>
+
+      <div class="summary-row total" style="margin-top:16px">
+        <span>Order total</span><span data-testid="order-total-preview" id="order-total-preview">₹0.00</span>
+      </div>
+
+      <div style="margin-top:16px; display:flex; gap:8px; justify-content:flex-end">
+        <a class="btn btn-secondary" href="/orders">Cancel</a>
+        <button class="btn btn-primary" type="submit" id="place-order-btn" data-testid="place-order-btn">Place order</button>
+      </div>
+    </form>
+  </main>
+  <footer></footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    let products = [];
+    const lines = document.getElementById('item-lines');
+
+    function addLine() {
+      const index = lines.children.length;
+      const div = document.createElement('div');
+      div.className = 'item-line';
+      div.dataset.testid = 'item-line';
+      div.innerHTML = `
+        <div>
+          <select class="product-select" aria-label="Product ${index + 1}">
+            <option value="">Select product</option>
+            ${products.map((p) => `<option value="${p.sku}" data-price="${p.unitPrice}">${escapeHtml(p.name)} — ${formatMoney(p.unitPrice)}</option>`).join('')}
+          </select>
+          <div class="field-error" data-error-for="items[${index}].sku"></div>
+        </div>
+        <div>
+          <input class="qty-input" type="number" min="1" max="10" value="1" aria-label="Quantity ${index + 1}">
+          <div class="field-error" data-error-for="items[${index}].quantity"></div>
+        </div>
+        <div class="line-total">₹0.00</div>
+        <button type="button" class="icon-btn remove-line" aria-label="Remove item ${index + 1}">✕</button>`;
+      lines.appendChild(div);
+      div.querySelector('.remove-line').addEventListener('click', () => {
+        if (lines.children.length > 1) { div.remove(); updateTotals(); }
+      });
+      div.addEventListener('input', updateTotals);
+      div.addEventListener('change', updateTotals);
+    }
+
+    function updateTotals() {
+      let total = 0;
+      for (const line of lines.children) {
+        const option = line.querySelector('.product-select').selectedOptions[0];
+        const price = Number(option?.dataset.price || 0);
+        const qty = Number(line.querySelector('.qty-input').value || 0);
+        const lineTotal = price * Math.max(qty, 0);
+        line.querySelector('.line-total').textContent = formatMoney(lineTotal);
+        total += lineTotal;
+      }
+      document.getElementById('order-total-preview').textContent = formatMoney(total);
+    }
+
+    document.getElementById('add-item-btn').addEventListener('click', addLine);
+
+    document.getElementById('order-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const button = document.getElementById('place-order-btn');
+      document.getElementById('form-error').classList.add('hidden');
+      const payload = {
+        customerEmail: document.getElementById('customer-email').value.trim(),
+        customerName: document.getElementById('customer-name').value.trim() || undefined,
+        paymentMethod: document.getElementById('payment-method').value,
+        items: [...lines.children].map((line) => ({
+          sku: line.querySelector('.product-select').value,
+          quantity: Number(line.querySelector('.qty-input').value),
+        })),
+      };
+      button.disabled = true;
+      try {
+        const order = await api('/orders', { method: 'POST', body: payload });
+        queueToast(`Order ${order.orderNumber} created`);
+        window.location.href = `/orders/${order.orderNumber}`;
+      } catch (err) {
+        document.getElementById('form-error').textContent = err.message;
+        document.getElementById('form-error').classList.remove('hidden');
+        showFieldErrors(form, err.details);
+        button.disabled = false;
+      }
+    });
+
+    initPage('create').then(async (me) => {
+      if (me.user.role === 'VIEWER') {
+        document.getElementById('order-form').innerHTML = '<div class="alert alert-error" role="alert">You do not have permission to create orders.</div>';
+        return;
+      }
+      products = (await api('/products')).data;
+      addLine();
+    });
+  </script>
+</body>
+</html>

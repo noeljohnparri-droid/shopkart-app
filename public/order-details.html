@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order details | ShopKart Support</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="app-header"></header>
+  <main>
+    <p><a href="/orders" data-testid="back-to-orders">‹ Back to orders</a></p>
+
+    <div id="page-loading" class="loading"><span class="spinner"></span>Loading order…</div>
+    <div id="page-error" class="card hidden" role="alert" data-testid="page-error"></div>
+
+    <div id="order-view" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1><span data-testid="order-number" id="order-number"></span> <span id="order-status-badge"></span></h1>
+          <p class="subtitle" id="placed-at"></p>
+        </div>
+        <div class="actions" id="order-actions">
+          <span id="cancel-wrapper">
+            <button class="btn btn-danger" id="cancel-order-btn" type="button" data-testid="cancel-order-btn">Cancel Order</button>
+          </span>
+          <button class="btn btn-primary" id="issue-refund-btn" type="button" data-testid="issue-refund-btn">Issue Refund</button>
+          <div class="menu" data-testid="more-actions">
+            <button class="btn btn-secondary" type="button" aria-haspopup="true">More actions ▾</button>
+            <div class="menu-items" role="menu">
+              <button type="button" role="menuitem" id="advance-btn">Advance Fulfilment Status</button>
+              <button type="button" role="menuitem" id="copy-btn">Copy Order Number</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <h2>Items</h2>
+            <table data-testid="items-table">
+              <thead><tr><th>SKU</th><th>Product</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Line total</th></tr></thead>
+              <tbody id="items-body"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h2>Refunds</h2>
+            <table data-testid="refunds-table">
+              <thead><tr><th>Refund #</th><th>Type</th><th>Reason</th><th>Status</th><th>Requested</th><th class="num">Amount</th></tr></thead>
+              <tbody id="refunds-body"></tbody>
+            </table>
+            <div id="no-refunds" class="empty-state hidden">No refunds on this order</div>
+          </div>
+
+          <div class="card">
+            <h2>Status history</h2>
+            <ul class="timeline" id="timeline" data-testid="status-timeline"></ul>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h2>Customer</h2>
+            <dl class="kv">
+              <dt>Name</dt><dd data-testid="customer-name" id="customer-name"></dd>
+              <dt>Email</dt><dd id="customer-email"></dd>
+              <dt>Phone</dt><dd id="customer-phone"></dd>
+            </dl>
+          </div>
+          <div class="card" data-testid="payment-summary">
+            <h2>Payment</h2>
+            <dl class="kv">
+              <dt>Method</dt><dd data-testid="payment-method" id="payment-method"></dd>
+              <dt>Status</dt><dd data-testid="payment-status" id="payment-status"></dd>
+            </dl>
+            <div style="margin-top:12px">
+              <div class="summary-row"><span>Order total</span><span data-testid="order-total" id="order-total"></span></div>
+              <div class="summary-row"><span>Refunded</span><span data-testid="refunded-amount" id="refunded-amount"></span></div>
+              <div class="summary-row"><span>Refund in progress</span><span data-testid="pending-amount" id="pending-amount"></span></div>
+              <div class="summary-row total"><span>Refundable</span><span data-testid="refundable-amount" id="refundable-amount"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer></footer>
+
+  <!-- Cancel dialog -->
+  <dialog id="cancel-dialog" data-testid="cancel-dialog" aria-labelledby="cancel-title">
+    <form method="dialog" id="cancel-form" novalidate>
+      <h2 id="cancel-title">Cancel this order?</h2>
+      <p class="subtitle" id="cancel-info"></p>
+      <div id="cancel-error" class="alert alert-error hidden" role="alert"></div>
+      <div class="field">
+        <label for="cancel-reason">Reason</label>
+        <select id="cancel-reason" data-testid="cancel-reason">
+          <option value="">Select a reason</option>
+        </select>
+        <div class="field-error" data-error-for="reason"></div>
+      </div>
+      <div class="field">
+        <label for="cancel-note">Note (optional)</label>
+        <textarea id="cancel-note" rows="2" maxlength="300"></textarea>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-secondary" type="button" id="keep-order-btn">Keep order</button>
+        <button class="btn btn-danger" type="button" id="confirm-cancel-btn">Yes, cancel order</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Refund dialog -->
+  <dialog id="refund-dialog" data-testid="refund-dialog" aria-labelledby="refund-title">
+    <form method="dialog" id="refund-form" novalidate>
+      <h2 id="refund-title">Issue refund</h2>
+      <div class="alert alert-info" data-testid="refund-max-info" id="refund-max-info"></div>
+      <div id="refund-error" class="alert alert-error hidden" role="alert" data-testid="refund-error"></div>
+      <div class="field">
+        <label for="refund-amount">Amount (₹)</label>
+        <input id="refund-amount" type="number" min="0" step="0.01" data-testid="refund-amount">
+        <div class="field-error" data-error-for="amount"></div>
+      </div>
+      <div class="field">
+        <label><input type="checkbox" id="full-refund" style="width:auto"> Refund full remaining amount</label>
+      </div>
+      <div class="field">
+        <label for="refund-reason">Reason</label>
+        <select id="refund-reason" data-testid="refund-reason">
+          <option value="">Select a reason</option>
+        </select>
+        <div class="field-error" data-error-for="reason"></div>
+      </div>
+      <p class="subtitle" style="font-size:12px">Refunds above ₹5,000 need supervisor approval.</p>
+      <div class="dialog-actions">
+        <button class="btn btn-secondary" type="button" id="close-refund-btn">Close</button>
+        <button class="btn btn-primary" type="button" id="submit-refund-btn" data-testid="submit-refund-btn">Submit refund</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/js/common.js"></script>
+  <script>
+    const orderNumber = decodeURIComponent(location.pathname.split('/').pop());
+    let order = null;
+    let pollTimer = null;
+    let reasons = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    async function loadOrder({ silent = false } = {}) {
+      try {
+        order = await api(`/orders/${encodeURIComponent(orderNumber)}`);
+        render();
+      } catch (err) {
+        if (silent) return;
+        $('page-error').textContent = err.status === 404 ? `Order ${orderNumber} was not found.` : `Could not load order: ${err.message}`;
+        $('page-error').classList.remove('hidden');
+      } finally {
+        $('page-loading').classList.add('hidden');
+      }
+    }
+
+    function render() {
+      document.title = `${order.orderNumber} | ShopKart Support`;
+      $('order-view').classList.remove('hidden');
+      $('order-number').textContent = order.orderNumber;
+      $('order-status-badge').innerHTML = statusBadge(order.status, 'order-status');
+      $('placed-at').textContent = `Placed ${formatDate(order.placedAt)}${order.deliveredAt ? ' · Delivered ' + formatDate(order.deliveredAt) : ''}`;
+
+      $('customer-name').textContent = order.customer.name;
+      $('customer-email').textContent = order.customer.email;
+      $('customer-phone').textContent = order.customer.phone || '—';
+      $('payment-method').textContent = order.paymentMethod;
+      $('payment-status').textContent = order.paymentStatus.replace(/_/g, ' ');
+      $('order-total').textContent = formatMoney(order.orderTotal);
+      $('refunded-amount').textContent = formatMoney(order.refundSummary.refundedAmount);
+      $('pending-amount').textContent = formatMoney(order.refundSummary.pendingAmount);
+      $('refundable-amount').textContent = formatMoney(order.refundSummary.refundableAmount);
+
+      $('items-body').innerHTML = order.items
+        .map((i) => `<tr data-testid="item-row"><td>${i.sku}</td><td>${escapeHtml(i.productName)}</td><td class="num">${i.quantity}</td>
+          <td class="num">${formatMoney(i.unitPrice)}</td><td class="num">${formatMoney(i.lineTotal)}</td></tr>`)
+        .join('');
+
+      $('refunds-body').innerHTML = order.refunds
+        .map((r) => `<tr data-testid="refund-row" data-refund-number="${r.refundNumber}">
+          <td>${r.refundNumber}</td><td>${humanize(r.type)}</td><td>${humanize(r.reason)}</td>
+          <td>${statusBadge(r.status, 'refund-status')}${r.failureReason ? `<br><small class="subtitle" data-testid="refund-failure">${escapeHtml(r.failureReason)}</small>` : ''}${r.status === 'REJECTED' && r.decisionNote ? `<br><small class="subtitle">${escapeHtml(r.decisionNote)}</small>` : ''}</td>
+          <td>${formatDate(r.createdAt)}<br><small class="subtitle">${escapeHtml(r.requestedBy)}</small></td>
+          <td class="num">${formatMoney(r.amount)}</td></tr>`)
+        .join('');
+      $('no-refunds').classList.toggle('hidden', order.refunds.length > 0);
+
+      $('timeline').innerHTML = order.history
+        .map((h) => `<li><strong>${h.toStatus.replace(/_/g, ' ')}</strong>${h.note ? ' — ' + escapeHtml(humanize(h.note)) : ''}
+          <small>${formatDate(h.changedAt)} · ${escapeHtml(h.changedBy)}</small></li>`)
+        .join('');
+
+      // Actions
+      const canWrite = SK.user.role !== 'VIEWER';
+      $('order-actions').classList.toggle('hidden', !canWrite);
+      $('cancel-order-btn').disabled = !order.actions.canCancel;
+      $('cancel-wrapper').title = order.actions.cancelBlockedReason || '';
+      $('issue-refund-btn').disabled = !order.actions.canRefund;
+      $('issue-refund-btn').title = order.actions.refundBlockedReason || '';
+      $('advance-btn').disabled = !order.actions.canAdvance;
+
+      // Keep refreshing while a refund is being processed
+      const inFlight = order.refunds.some((r) => r.status === 'PENDING' || r.status === 'PENDING_APPROVAL');
+      clearTimeout(pollTimer);
+      if (inFlight) pollTimer = setTimeout(() => loadOrder({ silent: true }), 2000);
+    }
+
+    async function loadReasons() {
+      if (reasons) return reasons;
+      reasons = await api('/reasons');
+      $('cancel-reason').insertAdjacentHTML('beforeend', reasons.cancellation.map((r) => `<option value="${r}">${humanize(r)}</option>`).join(''));
+      $('refund-reason').insertAdjacentHTML('beforeend', reasons.refund.map((r) => `<option value="${r}">${humanize(r)}</option>`).join(''));
+      return reasons;
+    }
+
+    // ---------------- cancel
+    $('cancel-order-btn').addEventListener('click', async () => {
+      await loadReasons();
+      $('cancel-form').reset();
+      $('cancel-error').classList.add('hidden');
+      showFieldErrors($('cancel-form'), []);
+      $('cancel-info').textContent =
+        order.paymentMethod === 'COD'
+          ? 'This is a cash-on-delivery order. No payment has been collected.'
+          : `A refund of ${formatMoney(order.orderTotal)} will be sent to the original payment method.`;
+      $('cancel-dialog').showModal();
+    });
+    $('keep-order-btn').addEventListener('click', () => $('cancel-dialog').close());
+    $('confirm-cancel-btn').addEventListener('click', async () => {
+      const reason = $('cancel-reason').value;
+      if (!reason) return showFieldErrors($('cancel-form'), [{ field: 'reason', message: 'Please select a reason' }]);
+      $('confirm-cancel-btn').disabled = true;
+      try {
+        order = await api(`/orders/${orderNumber}/cancel`, { method: 'POST', body: { reason, note: $('cancel-note').value.trim() || undefined } });
+        $('cancel-dialog').close();
+        render();
+        toast(`Order ${orderNumber} has been cancelled`);
+      } catch (err) {
+        $('cancel-error').textContent = err.message;
+        $('cancel-error').classList.remove('hidden');
+      } finally {
+        $('confirm-cancel-btn').disabled = false;
+      }
+    });
+
+    // ---------------- refund
+    $('issue-refund-btn').addEventListener('click', async () => {
+      await loadReasons();
+      $('refund-form').reset();
+      $('refund-error').classList.add('hidden');
+      showFieldErrors($('refund-form'), []);
+      $('refund-amount').disabled = false;
+      $('refund-max-info').textContent = `Refundable amount: ${formatMoney(order.refundSummary.refundableAmount)}`;
+      $('refund-dialog').showModal();
+    });
+    $('close-refund-btn').addEventListener('click', () => $('refund-dialog').close());
+    $('full-refund').addEventListener('change', (e) => {
+      $('refund-amount').value = e.target.checked ? order.refundSummary.refundableAmount : '';
+      $('refund-amount').disabled = e.target.checked;
+    });
+
+    const fixedBuild = () => !SK.build.startsWith('1.3.');
+
+    $('submit-refund-btn').addEventListener('click', async () => {
+      const amountRaw = $('refund-amount').value;
+      const reason = $('refund-reason').value;
+      const clientErrors = [];
+      if (amountRaw === '') clientErrors.push({ field: 'amount', message: 'Please enter an amount' });
+      if (!reason) clientErrors.push({ field: 'reason', message: 'Please select a reason' });
+      showFieldErrors($('refund-form'), clientErrors);
+      if (clientErrors.length) return;
+
+      if (fixedBuild()) $('submit-refund-btn').disabled = true;
+      $('refund-error').classList.add('hidden');
+      try {
+        const refund = await api(`/orders/${orderNumber}/refunds`, { method: 'POST', body: { amount: Number(amountRaw), reason } });
+        $('refund-dialog').close();
+        toast(
+          refund.status === 'PENDING_APPROVAL'
+            ? `Refund ${refund.refundNumber} sent for supervisor approval`
+            : `Refund ${refund.refundNumber} of ${formatMoney(refund.amount)} initiated`
+        );
+        await loadOrder();
+      } catch (err) {
+        $('refund-error').textContent = err.message;
+        $('refund-error').classList.remove('hidden');
+        showFieldErrors($('refund-form'), err.details);
+      } finally {
+        $('submit-refund-btn').disabled = false;
+      }
+    });
+
+    // ---------------- more actions
+    $('advance-btn').addEventListener('click', async () => {
+      try {
+        order = await api(`/orders/${orderNumber}/advance`, { method: 'POST' });
+        render();
+        toast(`Order moved to ${order.status}`);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+    $('copy-btn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(orderNumber);
+        toast('Order number copied');
+      } catch {
+        toast('Could not copy to clipboard', 'error');
+      }
+    });
+
+    initPage('orders').then(loadOrder);
+  </script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders | ShopKart Support</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="app-header"></header>
+  <main>
+    <div class="page-head">
+      <div>
+        <h1>Orders</h1>
+        <p class="subtitle">Search customer orders to cancel or refund them</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <form id="search-form" class="row" role="search">
+        <div class="grow">
+          <label for="search-input">Search</label>
+          <input id="search-input" type="search" placeholder="Order #, customer name or email" data-testid="search-input">
+        </div>
+        <div style="width:220px">
+          <label for="status-filter">Status</label>
+          <select id="status-filter" data-testid="status-filter">
+            <option value="">All statuses</option>
+            <option>PLACED</option><option>PACKED</option><option>SHIPPED</option><option>DELIVERED</option>
+            <option>CANCELLED</option><option>PARTIALLY_REFUNDED</option><option>REFUNDED</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit" data-testid="search-btn">Search</button>
+        <button class="btn btn-secondary" type="button" id="clear-btn">Clear</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <table data-testid="orders-table">
+        <thead>
+          <tr>
+            <th>Order #</th><th>Customer</th><th>Placed</th><th>Status</th><th>Payment</th><th class="num">Total</th>
+          </tr>
+        </thead>
+        <tbody id="orders-body"></tbody>
+      </table>
+      <div id="loading" class="loading hidden"><span class="spinner"></span>Loading orders…</div>
+      <div id="empty" class="empty-state hidden" data-testid="empty-state">No orders found</div>
+      <div class="pagination">
+        <span id="result-count" data-testid="result-count"></span>
+        <button class="btn btn-secondary" id="prev-btn" type="button">‹ Prev</button>
+        <span id="page-info" data-testid="page-info"></span>
+        <button class="btn btn-secondary" id="next-btn" type="button">Next ›</button>
+      </div>
+    </div>
+  </main>
+  <footer></footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    const state = { q: '', status: '', page: 1 };
+    const body = document.getElementById('orders-body');
+
+    async function loadOrders() {
+      body.innerHTML = '';
+      document.getElementById('empty').classList.add('hidden');
+      document.getElementById('loading').classList.remove('hidden');
+      const params = new URLSearchParams({ page: state.page, pageSize: 10 });
+      if (state.q) params.set('q', state.q);
+      if (state.status) params.set('status', state.status);
+      try {
+        const { data, pagination } = await api(`/orders?${params}`);
+        body.innerHTML = data
+          .map(
+            (o) => `
+            <tr data-testid="order-row" data-order-number="${o.orderNumber}">
+              <td><a href="/orders/${o.orderNumber}" data-testid="order-link">${o.orderNumber}</a></td>
+              <td>${escapeHtml(o.customer.name)}<br><small class="subtitle">${escapeHtml(o.customer.email)}</small></td>
+              <td>${formatDate(o.placedAt)}</td>
+              <td>${statusBadge(o.status, 'order-status')}</td>
+              <td>${o.paymentMethod}</td>
+              <td class="num">${formatMoney(o.orderTotal)}</td>
+            </tr>`
+          )
+          .join('');
+        document.getElementById('empty').classList.toggle('hidden', data.length > 0);
+        document.getElementById('result-count').textContent = `${pagination.totalItems} order(s)`;
+        document.getElementById('page-info').textContent = `Page ${pagination.page} of ${pagination.totalPages}`;
+        document.getElementById('prev-btn').disabled = pagination.page <= 1;
+        document.getElementById('next-btn').disabled = pagination.page >= pagination.totalPages;
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        document.getElementById('loading').classList.add('hidden');
+      }
+    }
+
+    document.getElementById('search-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.q = document.getElementById('search-input').value.trim();
+      state.status = document.getElementById('status-filter').value;
+      state.page = 1;
+      loadOrders();
+    });
+    document.getElementById('clear-btn').addEventListener('click', () => {
+      document.getElementById('search-input').value = '';
+      document.getElementById('status-filter').value = '';
+      Object.assign(state, { q: '', status: '', page: 1 });
+      loadOrders();
+    });
+    document.getElementById('prev-btn').addEventListener('click', () => { state.page--; loadOrders(); });
+    document.getElementById('next-btn').addEventListener('click', () => { state.page++; loadOrders(); });
+
+    initPage('orders').then(loadOrders);
+  </script>
+</body>
+</html>

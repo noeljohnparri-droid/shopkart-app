@@ -1,0 +1,19 @@
+{
+  "name": "shopkart-app",
+  "version": "1.3.0",
+  "private": true,
+  "description": "ShopKart Support Console - order cancellation and refund management (application under test)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/server.js",
+    "start:fixed": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/server.js --build=1.4.0",
+    "dev": "node --watch --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/server.js",
+    "db:reset": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/db/reset.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

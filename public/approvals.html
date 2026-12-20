@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Refund approvals | ShopKart Support</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="app-header"></header>
+  <main>
+    <div class="page-head">
+      <div>
+        <h1>Refund Approvals</h1>
+        <p class="subtitle">Refunds above ₹5,000 wait here for a supervisor decision</p>
+      </div>
+    </div>
+
+    <div id="no-access" class="card hidden" role="alert" data-testid="no-access">
+      You don't have access to this page. Only supervisors can approve refunds.
+    </div>
+
+    <div class="card" id="approvals-card">
+      <table data-testid="approvals-table">
+        <thead>
+          <tr><th>Refund #</th><th>Order</th><th>Reason</th><th>Requested by</th><th>Requested</th><th class="num">Amount</th><th></th></tr>
+        </thead>
+        <tbody id="approvals-body"></tbody>
+      </table>
+      <div id="loading" class="loading"><span class="spinner"></span>Loading…</div>
+      <div id="empty" class="empty-state hidden" data-testid="empty-state">No refunds waiting for approval</div>
+    </div>
+  </main>
+  <footer></footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    const body = document.getElementById('approvals-body');
+
+    async function load() {
+      const { data } = await api('/refunds?status=PENDING_APPROVAL');
+      document.getElementById('loading').classList.add('hidden');
+      body.innerHTML = data
+        .map((r) => `
+          <tr data-testid="approval-row" data-refund-number="${r.refundNumber}">
+            <td>${r.refundNumber}</td>
+            <td><a href="/orders/${r.orderNumber}">${r.orderNumber}</a></td>
+            <td>${humanize(r.reason)}</td>
+            <td>${escapeHtml(r.requestedBy)}</td>
+            <td>${formatDate(r.createdAt)}</td>
+            <td class="num">${formatMoney(r.amount)}</td>
+            <td class="actions" style="justify-content:flex-end">
+              <button class="btn btn-success" data-action="approve" data-refund="${r.refundNumber}" type="button">Approve</button>
+              <button class="btn btn-secondary" data-action="reject" data-refund="${r.refundNumber}" type="button">Reject</button>
+            </td>
+          </tr>`)
+        .join('');
+      document.getElementById('empty').classList.toggle('hidden', data.length > 0);
+      refreshApprovalCount();
+    }
+
+    body.addEventListener('click', async (e) => {
+      const button = e.target.closest('button[data-action]');
+      if (!button) return;
+      const refundNumber = button.dataset.refund;
+      try {
+        if (button.dataset.action === 'approve') {
+          if (!confirm(`Approve refund ${refundNumber}?`)) return;
+          await api(`/refunds/${refundNumber}/approve`, { method: 'POST', body: {} });
+          toast(`Refund ${refundNumber} approved`);
+        } else {
+          const note = prompt(`Reason for rejecting ${refundNumber}:`);
+          if (note === null) return;
+          if (!note.trim()) return toast('A rejection reason is required', 'error');
+          await api(`/refunds/${refundNumber}/reject`, { method: 'POST', body: { note } });
+          toast(`Refund ${refundNumber} rejected`);
+        }
+        await load();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+
+    initPage('approvals').then((me) => {
+      if (me.user.role !== 'SUPERVISOR') {
+        document.getElementById('approvals-card').classList.add('hidden');
+        document.getElementById('no-access').classList.remove('hidden');
+        return;
+      }
+      load();
+    });
+  </script>
+</body>
+</html>
